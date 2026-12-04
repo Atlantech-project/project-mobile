@@ -70,6 +70,7 @@ class DioClient {
     String path, {
     Object? data,
     bool authenticated = true,
+    bool keepSessionOn401 = false,
     String? idempotencyKey,
     CancelToken? cancelToken,
   }) => _send(
@@ -78,6 +79,7 @@ class DioClient {
       data: data,
       options: _options(
         authenticated: authenticated,
+        keepSessionOn401: keepSessionOn401,
         idempotencyKey: idempotencyKey,
       ),
       cancelToken: cancelToken,
@@ -145,13 +147,17 @@ class DioClient {
     }
   }
 
-  Options _options({bool authenticated = true, String? idempotencyKey}) =>
-      Options(
-        extra: {
-          ApiExtras.skipAuth: !authenticated,
-          ApiExtras.idempotencyKey: ?idempotencyKey,
-        },
-      );
+  Options _options({
+    bool authenticated = true,
+    bool keepSessionOn401 = false,
+    String? idempotencyKey,
+  }) => Options(
+    extra: {
+      ApiExtras.skipAuth: !authenticated,
+      ApiExtras.keepSessionOn401: keepSessionOn401,
+      ApiExtras.idempotencyKey: ?idempotencyKey,
+    },
+  );
 
   Future<Response<T>> _send<T>(Future<Response<T>> Function() request) async {
     try {

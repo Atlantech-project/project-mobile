@@ -34,6 +34,8 @@ abstract interface class AuthRepository {
     required String newPassword,
   });
 
-  /// Signs out on this device.
-  Future<void> logout();
+  /// Signs out on this device (MB-P58). [online]: `POST /auth/logout` first
+  /// to revoke the token; offline only the local token is deleted. Never
+  /// throws, and never touches the Outbox.
+  Future<void> logout({required bool online});
 }

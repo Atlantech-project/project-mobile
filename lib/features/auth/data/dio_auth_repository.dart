@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/config/app_config.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/models/field_user.dart';
@@ -100,9 +102,19 @@ class DioAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> logout() async {
-    // TODO(MB-P58): `POST /auth/logout` when online, then clear locally.
+  Future<void> logout({required bool online}) async {
+    if (online) {
+      try {
+        // 204, Bearer, `Idempotency-Key` from the interceptor (CT-04).
+        await _client.post<Object?>(ApiPaths.logout, keepSessionOn401: true);
+      } on AppException catch (e) {
+        // Offline, timeout, 401 (already revoked) or a server error: the
+        // device signs out anyway.
+        debugPrint('AuthRepository: logout call failed, local only ($e)');
+      }
+    }
     await _tokens.clear();
+    // Keeps `lastUser`: their Outbox events stay theirs (same-user rule).
     await _meta.clearSessionUser();
   }
 

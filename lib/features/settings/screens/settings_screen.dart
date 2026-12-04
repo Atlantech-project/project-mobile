@@ -185,7 +185,7 @@ class _SettingsView extends StatelessWidget {
 
     return [
       DevScenario('Normal settings', reset),
-      DevScenario('Loading', cubit.load),
+      DevScenario('Loading', cubit.previewLoading),
       DevScenario('Pending events before logout', () {
         reset();
         backend

@@ -32,7 +32,10 @@ class AuthInterceptor extends Interceptor {
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
-    final skipAuth = err.requestOptions.extra[ApiExtras.skipAuth] == true;
+    final extra = err.requestOptions.extra;
+    final skipAuth =
+        extra[ApiExtras.skipAuth] == true ||
+        extra[ApiExtras.keepSessionOn401] == true;
     if (err.response?.statusCode == 401 && !skipAuth) {
       await _tokens.clear();
       if (_session.isAuthenticated) _session.expireSession();
