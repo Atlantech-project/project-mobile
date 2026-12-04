@@ -1,16 +1,12 @@
-// DEV-ONLY (Flutter Screens): replaced by the real repository in MB-P53/P52.
+// DEV-ONLY (Flutter Screens): replaced by the real repository in MB-P52.
 import '../../../core/mock/mock_backend.dart';
 import '../../../core/models/field_user.dart';
-import '../../../core/models/port_info.dart';
 import 'auth_repository.dart';
 
 class MockAuthRepository implements AuthRepository {
   MockAuthRepository(this._backend);
 
   final MockBackend _backend;
-
-  @override
-  Future<PortInfo> identifyPort() => _backend.identifyPort();
 
   @override
   Future<FieldUser> login({

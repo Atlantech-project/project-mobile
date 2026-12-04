@@ -269,10 +269,7 @@ class _Application extends StatelessWidget {
       title: l10n.settingsAppTitle,
       children: [
         InfoRow(label: l10n.settingsVersion, value: client.appVersion),
-        InfoRow(
-          label: l10n.settingsDevice,
-          value: client.deviceId ?? l10n.settingsNotAvailable,
-        ),
+        InfoRow(label: l10n.settingsDevice, value: client.deviceId),
         InfoRow(
           label: l10n.settingsConnection,
           value: unknown

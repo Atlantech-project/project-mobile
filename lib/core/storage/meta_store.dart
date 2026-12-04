@@ -4,11 +4,11 @@ import 'package:hive_ce/hive_ce.dart';
 
 import '../models/field_user.dart';
 import '../models/outbox_event.dart';
+import '../models/port_info.dart';
 
 /// The meta box: small device values that are not server records (MB-F3).
 ///
-/// Later tasks add their own keys here: the port from `GET /system/info`
-/// (MB-P53) and the `sync_token` (MB-F4B).
+/// Later tasks add their own keys here: the `sync_token` (MB-F4B).
 class MetaStore {
   MetaStore(this._box);
 
@@ -18,6 +18,7 @@ class MetaStore {
   static const _deviceClass = 'device_class';
   static const _sessionUser = 'session_user';
   static const _lastUser = 'last_user';
+  static const _port = 'port';
 
   final Box<String> _box;
 
@@ -50,6 +51,22 @@ class MetaStore {
   /// Sign-out and session expiry: forgets the signed-in user, keeps
   /// [lastUser].
   Future<void> clearSessionUser() => _box.delete(_sessionUser);
+
+  /// The last port identity from `GET /system/info` (MB-P53). Used when the
+  /// app starts offline. `null` before the first identification.
+  PortInfo? get port {
+    final value = _box.get(_port);
+    if (value == null) return null;
+    try {
+      return PortInfo.fromJson(jsonDecode(value) as Map<String, Object?>);
+    } on Object {
+      // A record from an older layout: identify the port again.
+      return null;
+    }
+  }
+
+  Future<void> savePort(PortInfo port) =>
+      _box.put(_port, jsonEncode(port.toJson()));
 
   FieldUser? _readUser(String key) {
     final value = _box.get(key);

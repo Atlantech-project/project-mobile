@@ -3,6 +3,9 @@ import 'package:get_it/get_it.dart';
 
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/data/mock_auth_repository.dart';
+import '../../features/auth/data/mock_system_info_api.dart';
+import '../../features/auth/data/port_service.dart';
+import '../../features/auth/data/system_info_api.dart';
 import '../../features/notifications/data/mock_notifications_repository.dart';
 import '../../features/notifications/data/notifications_repository.dart';
 import '../../features/sync/data/mock_outbox_repository.dart';
@@ -35,9 +38,9 @@ final getIt = GetIt.instance;
 
 /// Registers every shared object. Call once from `main()`, before `runApp`.
 Future<void> setupInjection() async {
-  final clientInfo = await ClientInfo.load();
-  final securityContext = await RootCa.securityContext();
   const secureStorage = FlutterSecureStorage();
+  final clientInfo = await ClientInfo.load(secureStorage);
+  final securityContext = await RootCa.securityContext();
   final storage = await _openStorage(secureStorage);
 
   getIt
@@ -72,6 +75,9 @@ Future<void> setupInjection() async {
     ..registerLazySingleton<AppRouter>(() => AppRouter(getIt<SessionState>()));
 
   _registerRepositories();
+
+  // P-53: a port identified before is used right away (offline too).
+  getIt<PortService>().restore();
 }
 
 /// Opens the encrypted boxes (MB-F3) and detects the device class on the
@@ -102,6 +108,20 @@ void _registerRepositories() {
     )
     ..registerLazySingleton<NotificationsRepository>(
       () => MockNotificationsRepository(backend, getIt<SessionState>()),
+    )
+    // MB-P53: real `GET /system/info` once the mock switch is off.
+    ..registerLazySingleton<SystemInfoApi>(
+      () => AppConfig.useMockData
+          ? MockSystemInfoApi(backend)
+          : DioSystemInfoApi(getIt<DioClient>()),
+    )
+    ..registerLazySingleton<PortService>(
+      () => PortService(
+        api: getIt<SystemInfoApi>(),
+        meta: getIt<MetaStore>(),
+        session: getIt<SessionState>(),
+        appVersion: getIt<ClientInfo>().appVersion,
+      ),
     );
   // The header connection follows the mock switch right away.
   backend.changes.listen((_) => getIt<ConnectionCubit>().recheck());

@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/mock/mock_backend.dart';
+import '../../../core/models/port_info.dart';
 import '../../../core/responsive/responsive.dart';
 import '../../../core/router/app_routes.dart';
-import '../../../core/router/session_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_sizes.dart';
@@ -16,18 +16,18 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/dev_scenario_menu.dart';
 import '../../../core/widgets/widgets.dart';
 import '../cubit/port_cubit.dart';
-import '../data/auth_repository.dart';
+import '../data/port_service.dart';
 
 /// P-53 Port Identification (Figma 245:8078). The port comes from the
-/// server; the user can only confirm it or stop.
+/// server (`GET /system/info`); the user can only confirm it or stop. Shown
+/// on the first launch; later starts use the saved port (MB-P53).
 class PortIdentificationScreen extends StatelessWidget {
   const PortIdentificationScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) =>
-          PortCubit(getIt<AuthRepository>(), getIt<SessionState>())..load(),
+      create: (_) => PortCubit(getIt<PortService>())..load(),
       child: const _PortView(),
     );
   }
@@ -72,8 +72,12 @@ class _PortView extends StatelessWidget {
         () => run(MockPortScenario.identified),
       ),
       DevScenario(
-        'Server unavailable (offline)',
+        'Server unavailable (offline, last known port if saved)',
         () => run(MockPortScenario.serverUnavailable, online: false),
+      ),
+      DevScenario(
+        'Server not ready (503)',
+        () => run(MockPortScenario.serverNotReady),
       ),
       DevScenario(
         'Identity verification failed',
@@ -97,6 +101,11 @@ class _PortPanel extends StatelessWidget {
     final verified = state.port != null;
 
     final (noticeTitle, noticeMessage) = switch (state.status) {
+      PortStatus.loaded when state.fromCache => (
+        l10n.portCachedTitle,
+        l10n.portCachedMessage,
+      ),
+      PortStatus.notReady => (l10n.portNotReadyTitle, l10n.portNotReadyMessage),
       PortStatus.unavailable => (
         l10n.portUnavailableTitle,
         l10n.portUnavailableMessage,
@@ -119,7 +128,7 @@ class _PortPanel extends StatelessWidget {
     };
 
     final Widget firstAction = switch (state.status) {
-      PortStatus.loaded => AppButton.outline(
+      PortStatus.loaded when !state.fromCache => AppButton.outline(
         label: l10n.portNotMyPortAction,
         icon: Icons.report_outlined,
         expand: true,
@@ -136,9 +145,9 @@ class _PortPanel extends StatelessWidget {
       label: l10n.continueAction,
       expand: true,
       onPressed: state.canContinue
-          ? () {
-              cubit.confirm();
-              context.go(AppRoutes.loginPath);
+          ? () async {
+              await cubit.confirm();
+              if (context.mounted) context.go(AppRoutes.loginPath);
             }
           : null,
     );
@@ -195,6 +204,8 @@ class _IdentityCard extends StatelessWidget {
         ? l10n.portSourceNotVerified
         : state.status == PortStatus.incorrect
         ? l10n.portSourceBlocked
+        : state.fromCache
+        ? l10n.portSourceLastKnown
         : l10n.portSourceServer;
 
     final name = Column(
@@ -213,9 +224,14 @@ class _IdentityCard extends StatelessWidget {
       spacing: AppSpacing.s3,
       children: [
         Text(l10n.portIdentifierLabel, style: label),
-        port == null
-            ? Text(l10n.portUnavailableValue, style: AppTextStyles.h2)
-            : AppIdText(port.portCode, style: AppTextStyles.h2),
+        switch (port?.portCode) {
+          final String code => AppIdText(code, style: AppTextStyles.h2),
+          null when port != null => Text(
+            l10n.portCodeMissing,
+            style: AppTextStyles.h2,
+          ),
+          null => Text(l10n.portUnavailableValue, style: AppTextStyles.h2),
+        },
       ],
     );
 
@@ -268,9 +284,13 @@ class _IdentityCard extends StatelessWidget {
               children: [
                 Expanded(child: Text(l10n.portLicenseLabel, style: label)),
                 _LicenseBadge(
-                  text: verified
-                      ? l10n.portLicenseActive
-                      : l10n.portLicenseUnknown,
+                  text: switch (port?.licenseMode) {
+                    null => l10n.portLicenseUnknown,
+                    LicenseMode.setup => l10n.portLicenseSetup,
+                    // READ_ONLY is deferred (DEC-54).
+                    LicenseMode.full ||
+                    LicenseMode.readOnly => l10n.portLicenseActive,
+                  },
                 ),
               ],
             ),

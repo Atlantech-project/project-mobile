@@ -15,7 +15,14 @@ import '../router/session_state.dart';
 import 'mock_data.dart';
 
 /// What `GET /system/info` answers in the mock (P-53 states).
-enum MockPortScenario { identified, serverUnavailable, verificationFailed }
+enum MockPortScenario {
+  identified,
+  serverUnavailable,
+  verificationFailed,
+
+  /// 503: the port is not provisioned yet.
+  serverNotReady,
+}
 
 /// What the task list request does in the mock (P-54 states).
 enum MockTasksScenario { normal, empty, fails }
@@ -98,6 +105,9 @@ class MockBackend {
     }
     if (portScenario == MockPortScenario.verificationFailed) {
       throw const ServerException(statusCode: 500);
+    }
+    if (portScenario == MockPortScenario.serverNotReady) {
+      throw const ServiceUnavailableException();
     }
     return MockData.port;
   }

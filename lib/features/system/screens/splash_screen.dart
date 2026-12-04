@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/di/injection.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/router/session_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_sizes.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -72,7 +74,14 @@ class _SplashScreenState extends State<SplashScreen>
     if (!mounted) return;
     if (!startupDone) setState(() => _waiting = true);
     await startup;
-    if (mounted) context.go(AppRoutes.portPath);
+    if (!mounted) return;
+    // P-53 only when no port was identified before; otherwise the router
+    // takes it from sign-in.
+    context.go(
+      getIt<SessionState>().portIdentified
+          ? AppRoutes.loginPath
+          : AppRoutes.portPath,
+    );
   }
 
   @override
