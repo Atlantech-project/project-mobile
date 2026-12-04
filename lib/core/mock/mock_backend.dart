@@ -114,36 +114,57 @@ class MockBackend {
 
   // ---- P-52 ----------------------------------------------------------------
 
-  Future<FieldUser> login(String username, String password) async {
+  /// Returns the user and whether the password must be changed first
+  /// (CT-04: a first sign-in answers 200 with `must_change_password`).
+  Future<(FieldUser, bool)> login(String username, String password) async {
     await Future<void>.delayed(latency);
     if (!_online) throw const NetworkException();
     final account = MockData.accounts[username.trim().toLowerCase()];
-    if (account == null || password == MockData.wrongPassword) {
-      throw const UnauthorizedException(
-        messageKey: 'errors.auth.invalid_credentials',
+    if (account?.throttled ?? false) {
+      throw const TooManyAttemptsException(
+        code: ApiErrorCodes.tooManyAttempts,
+        retryAfter: Duration(seconds: 30),
       );
+    }
+    if (account == null || password == MockData.wrongPassword) {
+      throw const UnauthorizedException(code: 'UNAUTHENTICATED');
     }
     if (account.disabled) {
       throw const ForbiddenException(code: ApiErrorCodes.accountDisabled);
     }
+    if (account.deviceRevoked) {
+      throw const ForbiddenException(code: ApiErrorCodes.deviceRevoked);
+    }
     if (account.mustChangePassword) {
       _pendingPasswordChange = account.user;
-      throw const ForbiddenException(
-        code: ApiErrorCodes.passwordChangeRequired,
-      );
+      _temporaryPassword = password;
+      return (account.user, true);
     }
     _loadUserData(account.user);
-    return account.user;
+    return (account.user, false);
   }
 
   FieldUser? _pendingPasswordChange;
+  String? _temporaryPassword;
 
-  Future<FieldUser> changePassword(String newPassword) async {
+  Future<FieldUser> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
     await Future<void>.delayed(latency);
     if (!_online) throw const NetworkException();
     final user = _pendingPasswordChange;
     if (user == null) throw const UnauthorizedException();
+    if (currentPassword != _temporaryPassword) {
+      throw const ValidationException(
+        code: 'VALIDATION_FAILED',
+        fieldErrors: {
+          'current_password': ['validation.current_password'],
+        },
+      );
+    }
     _pendingPasswordChange = null;
+    _temporaryPassword = null;
     _loadUserData(user);
     return user;
   }

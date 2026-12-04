@@ -11,11 +11,19 @@ class MockAccount {
     this.user, {
     this.disabled = false,
     this.mustChangePassword = false,
+    this.deviceRevoked = false,
+    this.throttled = false,
   });
 
   final FieldUser user;
   final bool disabled;
   final bool mustChangePassword;
+
+  /// 403 `DEVICE_REVOKED`: the admin locked this tablet.
+  final bool deviceRevoked;
+
+  /// 429 `TOO_MANY_ATTEMPTS` with `Retry-After`.
+  final bool throttled;
 }
 
 /// DEV-ONLY: sample data. Any password signs in except [wrongPassword].
@@ -34,7 +42,7 @@ abstract final class MockData {
     username: 'm.farid',
     displayName: 'M. Farid',
     role: FieldRole.marinePilot,
-    terminalIds: ['A'],
+    terminalIds: [1],
   );
 
   static const FieldUser tugMaster = FieldUser(
@@ -42,7 +50,7 @@ abstract final class MockData {
     username: 's.hassan',
     displayName: 'S. Hassan',
     role: FieldRole.tugMaster,
-    terminalIds: ['A'],
+    terminalIds: [1],
   );
 
   static const FieldUser ctSupervisor = FieldUser(
@@ -50,7 +58,7 @@ abstract final class MockData {
     username: 'n.adel',
     displayName: 'N. Adel',
     role: FieldRole.ctSupervisor,
-    terminalIds: ['A'],
+    terminalIds: [1],
   );
 
   /// Usernames to try on P-52.
@@ -64,7 +72,7 @@ abstract final class MockData {
         username: 'new.pilot',
         displayName: 'A. Salem',
         role: FieldRole.marinePilot,
-        terminalIds: ['A'],
+        terminalIds: [1],
       ),
       mustChangePassword: true,
     ),
@@ -76,6 +84,24 @@ abstract final class MockData {
         role: FieldRole.marinePilot,
       ),
       disabled: true,
+    ),
+    'locked.device': MockAccount(
+      FieldUser(
+        userId: 'u-107',
+        username: 'locked.device',
+        displayName: 'R. Samy',
+        role: FieldRole.tugMaster,
+      ),
+      deviceRevoked: true,
+    ),
+    'too.many': MockAccount(
+      FieldUser(
+        userId: 'u-108',
+        username: 'too.many',
+        displayName: 'T. Lotfy',
+        role: FieldRole.marinePilot,
+      ),
+      throttled: true,
     ),
     'web.user': MockAccount(
       FieldUser(

@@ -970,6 +970,30 @@ abstract class AppLocalizations {
   /// **'Signing In…'**
   String get loginSigningInAction;
 
+  /// No description provided for @loginCurrentPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get loginCurrentPassword;
+
+  /// No description provided for @loginCurrentPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the password you signed in with'**
+  String get loginCurrentPasswordHint;
+
+  /// No description provided for @loginCurrentPasswordWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is incorrect.'**
+  String get loginCurrentPasswordWrong;
+
+  /// No description provided for @loginPasswordSameAsCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a password different from the current one.'**
+  String get loginPasswordSameAsCurrent;
+
   /// No description provided for @loginNewPassword.
   ///
   /// In en, this message translates to:
@@ -1095,6 +1119,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Too many attempts'**
   String get loginTooManyTitle;
+
+  /// No description provided for @loginTooManyWaitMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait {seconds, plural, =1{1 second} other{{seconds} seconds}}, then try again.'**
+  String loginTooManyWaitMessage(int seconds);
+
+  /// No description provided for @loginWaitAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait {seconds} s'**
+  String loginWaitAction(int seconds);
+
+  /// No description provided for @loginDeviceLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device locked'**
+  String get loginDeviceLockedTitle;
 
   /// No description provided for @loginServerErrorTitle.
   ///

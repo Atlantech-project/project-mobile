@@ -11,6 +11,13 @@ abstract final class ApiPaths {
   /// Mobile sign-in (CT-04). No `Idempotency-Key`.
   static const String mobileLogin = '/auth/mobile/login';
 
+  /// Password change with the device token (CT-03, CT-04). Takes an
+  /// `Idempotency-Key`.
+  static const String changePassword = '/auth/change-password';
+
+  /// Revokes the device token (CT-04). Used by MB-P58.
+  static const String logout = '/auth/logout';
+
   /// Outbox upload (CT-07). Uses `client_event_id`, not `Idempotency-Key`.
   static const String syncEvents = '/sync/events';
 

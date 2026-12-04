@@ -123,6 +123,11 @@ class AppRouter {
           : AppRoutes.loginPath;
     }
 
+    // 3b. The server asks for a password change: only the P-52 change.
+    if (_session.passwordChangeRequired) {
+      return location == AppRoutes.loginPath ? null : AppRoutes.loginPath;
+    }
+
     // 4. A non-field role, or a 403 on the last request, only sees P-20.
     if (_session.accessDeniedReason != null) {
       return location == AppRoutes.accessDeniedPath
