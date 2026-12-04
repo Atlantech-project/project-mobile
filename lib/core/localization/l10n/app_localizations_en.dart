@@ -489,6 +489,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginSigningInAction => 'Signing In…';
 
   @override
+  String get loginCurrentPassword => 'Current password';
+
+  @override
+  String get loginCurrentPasswordHint =>
+      'Enter the password you signed in with';
+
+  @override
+  String get loginCurrentPasswordWrong => 'The current password is incorrect.';
+
+  @override
+  String get loginPasswordSameAsCurrent =>
+      'Choose a password different from the current one.';
+
+  @override
   String get loginNewPassword => 'New password';
 
   @override
@@ -588,6 +602,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loginTooManyTitle => 'Too many attempts';
+
+  @override
+  String loginTooManyWaitMessage(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds seconds',
+      one: '1 second',
+    );
+    return 'Wait $_temp0, then try again.';
+  }
+
+  @override
+  String loginWaitAction(int seconds) {
+    return 'Wait $seconds s';
+  }
+
+  @override
+  String get loginDeviceLockedTitle => 'Device locked';
 
   @override
   String get loginServerErrorTitle => 'Sign-in could not complete';

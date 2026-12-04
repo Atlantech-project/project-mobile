@@ -1,4 +1,5 @@
-// DEV-ONLY (Flutter Screens): replaced by the real repository in MB-P52.
+// DEV-ONLY (Flutter Screens): used while `AppConfig.useMockData` is on.
+// Nothing is saved, so every start begins signed out.
 import '../../../core/mock/mock_backend.dart';
 import '../../../core/models/field_user.dart';
 import 'auth_repository.dart';
@@ -9,14 +10,23 @@ class MockAuthRepository implements AuthRepository {
   final MockBackend _backend;
 
   @override
-  Future<FieldUser> login({
-    required String username,
-    required String password,
-  }) => _backend.login(username, password);
+  Future<void> restoreSession() async {}
 
   @override
-  Future<FieldUser> changePassword(String newPassword) =>
-      _backend.changePassword(newPassword);
+  Future<LoginResult> login({
+    required String username,
+    required String password,
+  }) async {
+    final (user, mustChange) = await _backend.login(username, password);
+    return LoginResult(user: user, mustChangePassword: mustChange);
+  }
+
+  @override
+  Future<FieldUser> changePassword({
+    required FieldUser user,
+    required String currentPassword,
+    required String newPassword,
+  }) => _backend.changePassword(currentPassword, newPassword);
 
   @override
   Future<void> logout() => _backend.logout();

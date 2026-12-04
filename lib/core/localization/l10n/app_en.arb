@@ -146,6 +146,10 @@
   "loginHidePassword": "Hide",
   "loginAction": "Sign In",
   "loginSigningInAction": "Signing In…",
+  "loginCurrentPassword": "Current password",
+  "loginCurrentPasswordHint": "Enter the password you signed in with",
+  "loginCurrentPasswordWrong": "The current password is incorrect.",
+  "loginPasswordSameAsCurrent": "Choose a password different from the current one.",
   "loginNewPassword": "New password",
   "loginNewPasswordHint": "Enter new password",
   "loginPasswordRule": "At least 8 characters, with letters and numbers.",
@@ -191,6 +195,19 @@
     }
   },
   "loginTooManyTitle": "Too many attempts",
+  "loginTooManyWaitMessage": "Wait {seconds, plural, =1{1 second} other{{seconds} seconds}}, then try again.",
+  "@loginTooManyWaitMessage": {
+    "placeholders": {
+      "seconds": {"type": "int"}
+    }
+  },
+  "loginWaitAction": "Wait {seconds} s",
+  "@loginWaitAction": {
+    "placeholders": {
+      "seconds": {"type": "int"}
+    }
+  },
+  "loginDeviceLockedTitle": "Device locked",
   "loginServerErrorTitle": "Sign-in could not complete",
   "loginFootnote": "Your session is linked to this device after sign-in.",
   "loginOutboxFootnote": "Outbox kept · Owner: {username}\nSigning in again does not discard or reassign pending events.",

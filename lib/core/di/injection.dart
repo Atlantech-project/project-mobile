@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../features/auth/data/auth_repository.dart';
+import '../../features/auth/data/dio_auth_repository.dart';
 import '../../features/auth/data/mock_auth_repository.dart';
 import '../../features/auth/data/mock_system_info_api.dart';
 import '../../features/auth/data/port_service.dart';
@@ -78,6 +79,8 @@ Future<void> setupInjection() async {
 
   // P-53: a port identified before is used right away (offline too).
   getIt<PortService>().restore();
+  // P-52: a signed-in user stays signed in after a restart.
+  await getIt<AuthRepository>().restoreSession();
 }
 
 /// Opens the encrypted boxes (MB-F3) and detects the device class on the
@@ -99,7 +102,17 @@ void _registerRepositories() {
   );
   getIt
     ..registerSingleton<MockBackend>(backend)
-    ..registerLazySingleton<AuthRepository>(() => MockAuthRepository(backend))
+    // MB-P52: real sign-in once the mock switch is off.
+    ..registerLazySingleton<AuthRepository>(
+      () => AppConfig.useMockData
+          ? MockAuthRepository(backend)
+          : DioAuthRepository(
+              client: getIt<DioClient>(),
+              tokens: getIt<TokenStore>(),
+              meta: getIt<MetaStore>(),
+              session: getIt<SessionState>(),
+            ),
+    )
     ..registerLazySingleton<TasksRepository>(
       () => MockTasksRepository(backend, getIt<SessionState>()),
     )

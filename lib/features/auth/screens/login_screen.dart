@@ -50,6 +50,7 @@ class _LoginViewState extends State<_LoginView> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _current = TextEditingController();
   bool _showPassword = false;
 
   @override
@@ -63,6 +64,7 @@ class _LoginViewState extends State<_LoginView> {
     _username.dispose();
     _password.dispose();
     _confirm.dispose();
+    _current.dispose();
     super.dispose();
   }
 
@@ -87,6 +89,7 @@ class _LoginViewState extends State<_LoginView> {
           _syncFixedUsername(state);
           _password.clear();
           _confirm.clear();
+          _current.clear();
         },
         builder: (context, state) => DevScenarioMenu(
           scenarios: _devScenarios(context),
@@ -134,7 +137,10 @@ class _LoginViewState extends State<_LoginView> {
           );
 
     final notice = _notice(l10n, state, online);
-    final canSubmit = online && !state.submitting;
+    final waiting = state.waitSeconds > 0;
+    final canSubmit = online && !state.submitting && !waiting;
+    void submitChange() =>
+        cubit.changePassword(_current.text, _password.text, _confirm.text);
 
     final footnote = isChange
         ? l10n.loginChangeFootnote
@@ -151,6 +157,15 @@ class _LoginViewState extends State<_LoginView> {
 
     final fields = isChange
         ? [
+            // Not in the Figma frame: CT-03 needs `current_password`.
+            AppTextField(
+              label: l10n.loginCurrentPassword,
+              hintText: l10n.loginCurrentPasswordHint,
+              controller: _current,
+              obscureText: !_showPassword,
+              errorText: _fieldError(l10n, state.currentError),
+              textInputAction: TextInputAction.next,
+            ),
             AppTextField(
               label: l10n.loginNewPassword,
               hintText: l10n.loginNewPasswordHint,
@@ -167,8 +182,7 @@ class _LoginViewState extends State<_LoginView> {
               obscureText: !_showPassword,
               errorText: _fieldError(l10n, state.confirmError),
               trailing: passwordToggle,
-              onSubmitted: (_) =>
-                  cubit.changePassword(_password.text, _confirm.text),
+              onSubmitted: canSubmit ? (_) => submitChange() : null,
             ),
           ]
         : [
@@ -202,17 +216,21 @@ class _LoginViewState extends State<_LoginView> {
 
     final button = isChange
         ? AppButton.primary(
-            label: l10n.loginChangeAction,
+            label: waiting
+                ? l10n.loginWaitAction(state.waitSeconds)
+                : l10n.loginChangeAction,
             icon: Icons.save_outlined,
             expand: true,
             isLoading: state.submitting,
-            onPressed: canSubmit
-                ? () => cubit.changePassword(_password.text, _confirm.text)
-                : null,
+            onPressed: canSubmit ? submitChange : null,
           )
         : AppButton.primary(
             label: state.submitting
                 ? l10n.loginSigningInAction
+                : waiting
+                ? l10n.loginWaitAction(state.waitSeconds)
+                : state.feedback == LoginFeedback.deviceLocked
+                ? l10n.retryAction
                 : l10n.loginAction,
             icon: Icons.login,
             expand: true,
@@ -325,7 +343,13 @@ class _LoginViewState extends State<_LoginView> {
       ),
       LoginFeedback.tooManyAttempts => (
         l10n.loginTooManyTitle,
-        l10n.errorTooManyAttempts,
+        state.waitSeconds > 0
+            ? l10n.loginTooManyWaitMessage(state.waitSeconds)
+            : l10n.errorTooManyAttempts,
+      ),
+      LoginFeedback.deviceLocked => (
+        l10n.loginDeviceLockedTitle,
+        l10n.errorDeviceRevoked,
       ),
       LoginFeedback.serverError => (
         l10n.loginServerErrorTitle,
@@ -353,6 +377,8 @@ class _LoginViewState extends State<_LoginView> {
         LoginFieldError.tooShort => l10n.loginPasswordTooShort,
         LoginFieldError.lettersAndNumbers => l10n.loginPasswordLettersNumbers,
         LoginFieldError.mismatch => l10n.loginPasswordMismatch,
+        LoginFieldError.sameAsCurrent => l10n.loginPasswordSameAsCurrent,
+        LoginFieldError.wrongCurrent => l10n.loginCurrentPasswordWrong,
       };
 
   // DEV-ONLY (Flutter Screens)
@@ -395,6 +421,8 @@ class _LoginViewState extends State<_LoginView> {
       DevScenario('Reauthentication required', () => expire(online: true)),
       DevScenario('First login · change password', () => signInAs('new.pilot')),
       DevScenario('Account disabled', () => signInAs('disabled.user')),
+      DevScenario('Device locked', () => signInAs('locked.device')),
+      DevScenario('Too many attempts (30 s)', () => signInAs('too.many')),
       DevScenario('Sign in · Marine Pilot', () => signInAs('m.farid')),
       DevScenario('Sign in · Tug Master', () => signInAs('s.hassan')),
       DevScenario('Sign in · CT Supervisor', () => signInAs('n.adel')),

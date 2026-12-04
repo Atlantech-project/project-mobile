@@ -19,6 +19,7 @@ class MetaStore {
   static const _sessionUser = 'session_user';
   static const _lastUser = 'last_user';
   static const _port = 'port';
+  static const _tokenExpiresAt = 'token_expires_at';
 
   final Box<String> _box;
 
@@ -48,9 +49,16 @@ class MetaStore {
     return _box.putAll({_sessionUser: value, _lastUser: value});
   }
 
-  /// Sign-out and session expiry: forgets the signed-in user, keeps
-  /// [lastUser].
+  /// Sign-out: forgets the signed-in user, keeps [lastUser].
   Future<void> clearSessionUser() => _box.delete(_sessionUser);
+
+  /// `expires_at` of the device token at sign-in (CT-04), for display only:
+  /// every use of the token moves it, so the app relies on 401 instead.
+  String? get tokenExpiresAt => _box.get(_tokenExpiresAt);
+
+  Future<void> saveTokenExpiresAt(String? value) => value == null
+      ? _box.delete(_tokenExpiresAt)
+      : _box.put(_tokenExpiresAt, value);
 
   /// The last port identity from `GET /system/info` (MB-P53). Used when the
   /// app starts offline. `null` before the first identification.
@@ -71,7 +79,12 @@ class MetaStore {
   FieldUser? _readUser(String key) {
     final value = _box.get(key);
     if (value == null) return null;
-    return FieldUser.fromJson(jsonDecode(value) as Map<String, Object?>);
+    try {
+      return FieldUser.fromJson(jsonDecode(value) as Map<String, Object?>);
+    } on Object {
+      // A record from an older layout counts as signed out.
+      return null;
+    }
   }
 
   /// Removes everything except the device class, which belongs to the

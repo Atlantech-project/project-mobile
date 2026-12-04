@@ -23,10 +23,9 @@ enum AccessDeniedReason {
   permission,
 }
 
-/// In-memory session used by the router redirect.
-// TODO(MB-P52): restore from storage at start. MB-F3 keeps the token in
-// `SecureTokenStore` and the user in `MetaStore.sessionUser` / `lastUser`;
-// sign-in saves them.
+/// In-memory session used by the router redirect. Filled from storage at
+/// start by `AuthRepository.restoreSession` (MB-P52): the token is in
+/// `SecureTokenStore`, the user in `MetaStore.sessionUser` / `lastUser`.
 class SessionState extends ChangeNotifier {
   bool _portIdentified = false;
   bool _isAuthenticated = false;
@@ -36,6 +35,7 @@ class SessionState extends ChangeNotifier {
   bool _permissionDenied = false;
   bool _accountDisabled = false;
   bool _deviceRevoked = false;
+  bool _passwordChangeRequired = false;
   FieldUser? _user;
   FieldUser? _lastUser;
   PortInfo? _port;
@@ -74,14 +74,16 @@ class SessionState extends ChangeNotifier {
   /// Set by a 403 `ACCOUNT_DISABLED` answer. The user is signed out and the
   /// Outbox must not send until a successful sign-in clears it.
   // TODO(MB-F4): the Outbox checks this before sending.
-  // TODO(MB-P52): P-52 shows the "account disabled" message.
   bool get accountDisabled => _accountDisabled;
 
   /// Set by a 403 `DEVICE_REVOKED` answer: the admin locked this tablet.
   /// The token is gone and the Outbox is held (never deleted) until the same
   /// user signs in successfully.
-  // TODO(MB-P52): P-52 shows the locked message with "Try again".
   bool get deviceRevoked => _deviceRevoked;
+
+  /// A signed-in request answered 403 `PASSWORD_CHANGE_REQUIRED`: the
+  /// router keeps the user on the P-52 password change until it succeeds.
+  bool get passwordChangeRequired => _passwordChangeRequired;
 
   /// Set by the HTTP 426 handler (MB-F2) or by the `min_app_version` check
   /// of P-53.
@@ -115,6 +117,29 @@ class SessionState extends ChangeNotifier {
     _permissionDenied = false;
     _accountDisabled = false;
     _deviceRevoked = false;
+    _passwordChangeRequired = false;
+    notifyListeners();
+  }
+
+  /// App start with a saved user but no token: the session expired, so P-52
+  /// asks this user to sign in again (same-user Outbox rule).
+  void restoreExpired(FieldUser user) {
+    _lastUser = user;
+    _sessionExpired = true;
+    notifyListeners();
+  }
+
+  /// App start while signed out: remembers whose events may still be on the
+  /// device.
+  void restoreLastUser(FieldUser user) {
+    _lastUser = user;
+    notifyListeners();
+  }
+
+  /// 403 `PASSWORD_CHANGE_REQUIRED` on a signed-in request.
+  void requirePasswordChange() {
+    if (_passwordChangeRequired || !_isAuthenticated) return;
+    _passwordChangeRequired = true;
     notifyListeners();
   }
 
@@ -127,6 +152,7 @@ class SessionState extends ChangeNotifier {
     _sessionExpired = false;
     _signedOutByUser = byUser;
     _permissionDenied = false;
+    _passwordChangeRequired = false;
     notifyListeners();
   }
 
@@ -137,6 +163,7 @@ class SessionState extends ChangeNotifier {
     _role = null;
     _user = null;
     _permissionDenied = false;
+    _passwordChangeRequired = false;
     _sessionExpired = true;
     notifyListeners();
   }
@@ -158,6 +185,7 @@ class SessionState extends ChangeNotifier {
   /// 403 `ACCOUNT_DISABLED`: signs out and holds the Outbox.
   void disableAccount() {
     _accountDisabled = true;
+    _passwordChangeRequired = false;
     _isAuthenticated = false;
     _role = null;
     _user = null;
@@ -168,6 +196,7 @@ class SessionState extends ChangeNotifier {
   /// 403 `DEVICE_REVOKED`: signs out and holds the Outbox.
   void revokeDevice() {
     _deviceRevoked = true;
+    _passwordChangeRequired = false;
     _isAuthenticated = false;
     _role = null;
     _user = null;
