@@ -248,13 +248,13 @@ class _MyTasksView extends StatelessWidget {
     final backend = getIt<MockBackend>();
     final session = getIt<SessionState>();
 
-    void as(FieldUser user) {
+    Future<void> as(FieldUser user) async {
       backend
         ..tasksScenario = MockTasksScenario.normal
-        ..clearOutbox()
         ..prepareUser(user)
         ..setOnline(true);
       session.signIn(user.role, user: user);
+      await backend.clearOutbox();
       cubit.load();
     }
 
@@ -286,10 +286,9 @@ class _MyTasksView extends StatelessWidget {
         'Offline no cached tasks',
         () => tasks(MockTasksScenario.empty, online: false),
       ),
-      DevScenario('Sync pending', () {
-        backend
-          ..syncScenario = MockSyncScenario.transportFailure
-          ..seedEvent(status: OutboxStatus.pending);
+      DevScenario('Sync pending', () async {
+        backend.syncScenario = MockSyncScenario.transportFailure;
+        await backend.seedEvent(status: OutboxStatus.pending);
       }),
       DevScenario('Assignment update received', () {
         final first = backend.tasks.firstOrNull;
@@ -305,7 +304,7 @@ class _MyTasksView extends StatelessWidget {
       }),
       DevScenario('Sync works again', () {
         backend.syncScenario = MockSyncScenario.accept;
-        backend.syncNow();
+        getIt<OutboxRepository>().syncNow();
       }),
     ];
   }

@@ -176,23 +176,22 @@ class _SettingsView extends StatelessWidget {
   List<DevScenario> _devScenarios(BuildContext context) {
     final cubit = context.read<SettingsCubit>();
     final backend = getIt<MockBackend>();
-    void reset() {
-      backend
-        ..syncScenario = MockSyncScenario.accept
-        ..clearOutbox()
-        ..setOnline(true);
+    Future<void> reset() async {
+      backend.syncScenario = MockSyncScenario.accept;
+      await backend.clearOutbox();
+      backend.setOnline(true);
     }
 
     return [
       DevScenario('Normal settings', reset),
       DevScenario('Loading', cubit.previewLoading),
-      DevScenario('Pending events before logout', () {
-        reset();
+      DevScenario('Pending events before logout', () async {
+        await reset();
         backend
           ..syncScenario = MockSyncScenario.transportFailure
-          ..setOnline(false)
-          ..seedEvent(status: OutboxStatus.pending)
-          ..setOnline(true);
+          ..setOnline(false);
+        await backend.seedEvent(status: OutboxStatus.pending);
+        backend.setOnline(true);
       }),
       DevScenario('Connection status unavailable', () {
         reset();

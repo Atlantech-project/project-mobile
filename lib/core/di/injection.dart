@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
@@ -9,12 +11,13 @@ import '../../features/auth/data/port_service.dart';
 import '../../features/auth/data/system_info_api.dart';
 import '../../features/notifications/data/mock_notifications_repository.dart';
 import '../../features/notifications/data/notifications_repository.dart';
-import '../../features/sync/data/mock_outbox_repository.dart';
+import '../../features/sync/data/local_outbox_repository.dart';
 import '../../features/sync/data/outbox_repository.dart';
 import '../../features/tasks/data/mock_tasks_repository.dart';
 import '../../features/tasks/data/tasks_repository.dart';
 import '../config/app_config.dart';
 import '../mock/mock_backend.dart';
+import '../mock/mock_event_sender.dart';
 import '../network/client_info.dart';
 import '../network/connection_cubit.dart';
 import '../network/dio_client.dart';
@@ -34,6 +37,8 @@ import '../storage/local_storage.dart';
 import '../storage/meta_store.dart';
 import '../storage/outbox_store.dart';
 import '../storage/secure_token_store.dart';
+import '../sync/event_sender.dart';
+import '../sync/sync_engine.dart';
 
 final getIt = GetIt.instance;
 
@@ -77,10 +82,22 @@ Future<void> setupInjection() async {
 
   _registerRepositories();
 
+  // MB-F4A: events the app stopped sending go back to PENDING, and answered
+  // events older than 30 days are deleted.
+  final engine = getIt<SyncEngine>();
+  await engine.recoverOnStart();
+  await engine.purge();
+
   // P-53: a port identified before is used right away (offline too).
   getIt<PortService>().restore();
   // P-52: a signed-in user stays signed in after a restart.
   await getIt<AuthRepository>().restoreSession();
+
+  // MB-F4A: a cycle after every passing connection check (the change to
+  // online and the 30 s re-check), and one now for events left from the last
+  // run (the cycle checks the server first).
+  engine.watchConnection(getIt<ConnectionCubit>().checks);
+  unawaited(engine.syncNow());
 }
 
 /// Opens the encrypted boxes (MB-F3) and detects the device class on the
@@ -98,10 +115,29 @@ void _registerRepositories() {
   // DEV-ONLY (Flutter Screens): every repository runs on the mock backend.
   final backend = MockBackend(
     getIt<SessionState>(),
+    getIt<OutboxStore>(),
     syncSource: getIt<MetaStore>().deviceClass!,
   );
   getIt
     ..registerSingleton<MockBackend>(backend)
+    // MB-F4A: the Outbox is on Hive in both modes.
+    ..registerLazySingleton<SyncEngine>(
+      () => SyncEngine(
+        store: getIt<OutboxStore>(),
+        session: getIt<SessionState>(),
+        sender: AppConfig.useMockData
+            ? MockEventSender(backend)
+            // TODO(MB-F4B): the real sender on `POST /sync/events`. Until
+            // then events stay PENDING with the real backend.
+            : const HoldEventSender(),
+        checkConnection: () => getIt<ConnectionCubit>().recheck(),
+        isOnline: () => getIt<ConnectionCubit>().isOnline,
+        syncSource: () => getIt<MetaStore>().deviceClass!,
+      ),
+    )
+    ..registerLazySingleton<OutboxRepository>(
+      () => LocalOutboxRepository(getIt<OutboxStore>(), getIt<SyncEngine>()),
+    )
     // MB-P52: real sign-in once the mock switch is off.
     ..registerLazySingleton<AuthRepository>(
       () => AppConfig.useMockData
@@ -114,13 +150,10 @@ void _registerRepositories() {
             ),
     )
     ..registerLazySingleton<TasksRepository>(
-      () => MockTasksRepository(backend, getIt<SessionState>()),
-    )
-    ..registerLazySingleton<OutboxRepository>(
-      () => MockOutboxRepository(backend),
+      () => MockTasksRepository(backend, getIt<OutboxRepository>()),
     )
     ..registerLazySingleton<NotificationsRepository>(
-      () => MockNotificationsRepository(backend, getIt<SessionState>()),
+      () => MockNotificationsRepository(backend, getIt<OutboxRepository>()),
     )
     // MB-P53: real `GET /system/info` once the mock switch is off.
     ..registerLazySingleton<SystemInfoApi>(

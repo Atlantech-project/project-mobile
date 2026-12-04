@@ -12,6 +12,9 @@ import '../models/outbox_event.dart';
 import '../models/port_info.dart';
 import '../network/api_contract.dart';
 import '../router/session_state.dart';
+import '../storage/outbox_store.dart';
+import '../sync/event_sender.dart';
+import '../utils/uuid_v4.dart';
 import 'mock_data.dart';
 
 /// What `GET /system/info` answers in the mock (P-53 states).
@@ -36,14 +39,18 @@ enum MockSyncScenario {
   transportFailure,
 }
 
-/// DEV-ONLY: in-memory fake of the port server and of the device storage.
+/// DEV-ONLY: in-memory fake of the port server. The Outbox is the real one
+/// on Hive (MB-F4A); [receiveEvents] stands in for `POST /sync/events`.
 ///
 /// Repositories call it with small delays so loading states show. The dev
 /// state picker on each screen changes its scenarios.
 class MockBackend {
-  MockBackend(this._session, {required this.syncSource});
+  MockBackend(this._session, this._outbox, {required this.syncSource});
 
   final SessionState _session;
+
+  /// The real Outbox (MB-F4A). Only the state previews write to it.
+  final OutboxStore _outbox;
 
   /// `sync_source` of the events saved in the mock (the MB-F3 device class).
   final SyncSource syncSource;
@@ -53,8 +60,7 @@ class MockBackend {
 
   final _changes = StreamController<void>.broadcast();
 
-  /// Fires after any change to tasks, the Outbox, notifications or the
-  /// connection.
+  /// Fires after any change to tasks, notifications or the connection.
   Stream<void> get changes => _changes.stream;
 
   // ---- connection ----------------------------------------------------------
@@ -69,7 +75,6 @@ class MockBackend {
     _online = value;
     connectionUnknown = false;
     _notify();
-    if (value) unawaited(syncNow());
   }
 
   // ---- scenarios -----------------------------------------------------------
@@ -84,12 +89,9 @@ class MockBackend {
   // ---- data ----------------------------------------------------------------
 
   List<FieldTask> _tasks = const [];
-  final List<OutboxEvent> _outbox = [];
   List<FieldNotification> _notifications = const [];
-  int _eventSeq = 0;
 
   List<FieldTask> get tasks => List.unmodifiable(_tasks);
-  List<OutboxEvent> get outbox => List.unmodifiable(_outbox);
   List<FieldNotification> get notifications =>
       List.unmodifiable(_notifications);
 
@@ -233,119 +235,50 @@ class MockBackend {
     _notify();
   }
 
-  /// Hides the `UPDATED` label once the user's own event is saved (MB-P55).
-  void _clearUpdatedLabel(String taskId) {
-    _tasks = [
-      for (final t in _tasks)
-        t.id == taskId && t.systemLabel == SystemLabel.updated
-            ? t.copyWith(clearSystemLabel: true)
-            : t,
-    ];
-  }
+  // ---- POST /sync/events -------------------------------------------------
 
-  // ---- Outbox --------------------------------------------------------------
+  /// `client_event_id`s the fake server already applied, so a re-send
+  /// answers DUPLICATE (CT-07).
+  final Set<String> _appliedEventIds = {};
 
-  /// Saves an event on the device, then starts a sync when online (DEC-41).
-  void enqueue({
-    required FieldUser user,
-    required FieldTask task,
-    required OutboxEventType type,
-    TaskStatus? newStatus,
-  }) {
-    _eventSeq++;
-    _outbox.add(
-      OutboxEvent(
-        clientEventId:
-            'evt-${DateTime.now().microsecondsSinceEpoch}-$_eventSeq',
-        type: type,
-        payload: switch (type) {
-          OutboxEventType.statusUpdate => {
-            'plan_component_id': task.id,
-            'new_status': newStatus?.code,
-          },
-          OutboxEventType.acknowledge => {
-            'notification_id': task.notificationId,
-          },
-        },
-        syncSource: syncSource,
-        taskId: task.id,
-        taskReference: task.reference,
-        planReference: task.planReference,
-        vesselName: task.vesselName,
-        terminal: task.terminal,
-        berth: task.berth,
-        newStatus: newStatus,
-        reportedAt: DateTime.now().toUtc(),
-        userId: user.userId,
-        username: user.username,
-      ),
-    );
-    _clearUpdatedLabel(task.id);
-    _notify();
-    if (_online) unawaited(syncNow());
-  }
-
-  bool _syncing = false;
-
-  /// Sends every PENDING event of the signed-in user, in Outbox order.
-  Future<void> syncNow() async {
-    final user = _session.user;
-    if (_syncing || !_online || user == null) return;
-    final batch = [
-      for (final e in _outbox)
-        if (e.status == OutboxStatus.pending && e.userId == user.userId) e,
-    ];
-    if (batch.isEmpty) return;
-    _syncing = true;
-    final now = DateTime.now().toUtc();
-    _replaceAll(
-      batch,
-      (e) => e.copyWith(
-        status: OutboxStatus.sending,
-        attempts: e.attempts + 1,
-        dispatchedAt: now,
-      ),
-    );
+  /// The fake `POST /sync/events`: one result per event, in order. Throws
+  /// [NetworkException] when offline or in the transport failure scenario.
+  Future<List<EventResult>> receiveEvents(List<OutboxEvent> events) async {
     await Future<void>.delayed(latency * 2);
-    _syncing = false;
-
     if (!_online || syncScenario == MockSyncScenario.transportFailure) {
-      _replaceAll(
-        batch,
-        (e) =>
-            e.copyWith(status: OutboxStatus.pending, lastAttemptFailed: true),
-      );
-      return;
+      throw const NetworkException();
     }
+    final results = [for (final e in events) _receive(e)];
+    _notify();
+    return results;
+  }
 
-    final accepted = DateTime.now().toUtc();
-    _replaceAll(batch, (e) {
-      final task = _tasks.where((t) => t.id == e.taskId).firstOrNull;
-      if (task == null) {
-        return e.copyWith(
-          status: OutboxStatus.rejected,
-          reasonCode: RejectReason.notFound.code,
-        );
-      }
-      if (task.systemLabel == SystemLabel.cancelled) {
-        return e.copyWith(
-          status: OutboxStatus.rejected,
-          reasonCode: RejectReason.planCancelled.code,
-        );
-      }
-      if (task.systemLabel == SystemLabel.overridden) {
-        return e.copyWith(
-          status: OutboxStatus.rejected,
-          reasonCode: RejectReason.illegalTransition.code,
-        );
-      }
-      _applyToTask(e, accepted);
-      return e.copyWith(
-        status: OutboxStatus.done,
-        lastAttemptFailed: false,
-        acceptedAt: accepted,
+  EventResult _receive(OutboxEvent e) {
+    EventResult rejected(RejectReason reason) => EventResult(
+      clientEventId: e.clientEventId,
+      result: EventResultType.rejected,
+      reasonCode: reason.code,
+    );
+    if (_appliedEventIds.contains(e.clientEventId)) {
+      return EventResult(
+        clientEventId: e.clientEventId,
+        result: EventResultType.duplicate,
       );
-    });
+    }
+    final task = _tasks.where((t) => t.id == e.taskId).firstOrNull;
+    if (task == null) return rejected(RejectReason.notFound);
+    if (task.systemLabel == SystemLabel.cancelled) {
+      return rejected(RejectReason.planCancelled);
+    }
+    if (task.systemLabel == SystemLabel.overridden) {
+      return rejected(RejectReason.illegalTransition);
+    }
+    _appliedEventIds.add(e.clientEventId);
+    _applyToTask(e, DateTime.now().toUtc());
+    return EventResult(
+      clientEventId: e.clientEventId,
+      result: EventResultType.applied,
+    );
   }
 
   void _applyToTask(OutboxEvent e, DateTime at) {
@@ -372,35 +305,37 @@ class MockBackend {
     }
   }
 
-  void _replaceAll(
-    List<OutboxEvent> batch,
-    OutboxEvent Function(OutboxEvent) change,
-  ) {
-    final ids = {for (final e in batch) e.clientEventId};
-    for (var i = 0; i < _outbox.length; i++) {
-      if (ids.contains(_outbox[i].clientEventId)) {
-        _outbox[i] = change(_outbox[i]);
-      }
-    }
+  // ---- Outbox previews -----------------------------------------------------
+
+  /// Hides the `UPDATED` label once the user's own event is saved (MB-P55).
+  void clearUpdatedLabel(String taskId) {
+    _tasks = [
+      for (final t in _tasks)
+        t.id == taskId && t.systemLabel == SystemLabel.updated
+            ? t.copyWith(clearSystemLabel: true)
+            : t,
+    ];
     _notify();
   }
 
-  /// Seeds one saved event for the P-56 previews.
-  void seedEvent({
+  /// Seeds one saved event in the real Outbox for the P-56 previews.
+  Future<void> seedEvent({
     required OutboxStatus status,
     bool failed = false,
     RejectReason? reason,
-  }) {
+  }) async {
     final user = _session.user ?? _session.lastUser;
     if (user == null || _tasks.isEmpty) return;
     final task = _tasks.first;
     final reported = DateTime.now().toUtc().subtract(
       const Duration(minutes: 1),
     );
-    _eventSeq++;
-    _outbox.add(
+    final sent = status == OutboxStatus.pending && !failed
+        ? null
+        : reported.add(const Duration(seconds: 40));
+    await _outbox.add(
       OutboxEvent(
-        clientEventId: 'evt-seed-$_eventSeq',
+        clientEventId: uuidV4(),
         type: OutboxEventType.statusUpdate,
         payload: {
           'plan_component_id': task.id,
@@ -418,23 +353,27 @@ class MockBackend {
         userId: user.userId,
         username: user.username,
         status: status,
-        attempts: status == OutboxStatus.pending && !failed ? 0 : 1,
+        attempts: sent == null ? 0 : 1,
         lastAttemptFailed: failed,
         reasonCode: reason?.code,
-        dispatchedAt: status == OutboxStatus.pending && !failed
-            ? null
-            : reported.add(const Duration(seconds: 40)),
+        clientSentAt: sent,
+        dispatchedAt: sent,
         acceptedAt: status == OutboxStatus.done
+            ? reported.add(const Duration(seconds: 41))
+            : null,
+        rejectedAt: status == OutboxStatus.rejected
             ? reported.add(const Duration(seconds: 41))
             : null,
       ),
     );
-    _notify();
   }
 
-  void clearOutbox() {
-    _outbox.clear();
-    _notify();
+  /// Removes the current (or last) user's events from the Outbox for the
+  /// state previews. Other users' events are never touched.
+  Future<void> clearOutbox() async {
+    final userId = (_session.user ?? _session.lastUser)?.userId;
+    if (userId == null) return;
+    await _outbox.removeWhere((e) => e.userId == userId);
   }
 
   // ---- P-19 ----------------------------------------------------------------

@@ -217,55 +217,52 @@ class _SyncView extends StatelessWidget {
   // DEV-ONLY (Flutter Screens)
   List<DevScenario> _devScenarios() {
     final backend = getIt<MockBackend>();
-    void reset() {
+    final outbox = getIt<OutboxRepository>();
+    Future<void> reset() async {
       backend
         ..deviceWiped = false
-        ..syncScenario = MockSyncScenario.accept
-        ..clearOutbox()
-        ..setOnline(true);
+        ..syncScenario = MockSyncScenario.accept;
+      await backend.clearOutbox();
+      backend.setOnline(true);
     }
 
     return [
       DevScenario('No pending events (empty)', reset),
-      DevScenario('Pending offline', () {
-        reset();
-        backend
-          ..setOnline(false)
-          ..seedEvent(status: OutboxStatus.pending);
+      DevScenario('Pending offline', () async {
+        await reset();
+        backend.setOnline(false);
+        await backend.seedEvent(status: OutboxStatus.pending);
       }),
-      DevScenario('Syncing in progress', () {
-        reset();
-        backend
-          ..seedEvent(status: OutboxStatus.pending)
-          ..syncNow();
+      DevScenario('Syncing in progress', () async {
+        await reset();
+        await backend.seedEvent(status: OutboxStatus.pending);
+        await outbox.syncNow();
       }),
-      DevScenario('Server-confirmed Done events', () {
-        reset();
-        backend.seedEvent(status: OutboxStatus.done);
+      DevScenario('Server-confirmed Done events', () async {
+        await reset();
+        await backend.seedEvent(status: OutboxStatus.done);
       }),
-      DevScenario('Sync failure · pending kept', () {
-        reset();
-        backend.seedEvent(status: OutboxStatus.pending, failed: true);
+      DevScenario('Sync failure · pending kept', () async {
+        await reset();
+        await backend.seedEvent(status: OutboxStatus.pending, failed: true);
       }),
-      DevScenario('Retry in progress', () {
-        reset();
-        backend
-          ..seedEvent(status: OutboxStatus.pending, failed: true)
-          ..syncScenario = MockSyncScenario.transportFailure
-          ..syncNow();
+      DevScenario('Retry in progress', () async {
+        await reset();
+        await backend.seedEvent(status: OutboxStatus.pending, failed: true);
+        backend.syncScenario = MockSyncScenario.transportFailure;
+        await outbox.syncNow();
       }),
-      DevScenario('Rejected cancelled-plan event', () {
-        reset();
-        backend.seedEvent(
+      DevScenario('Rejected cancelled-plan event', () async {
+        await reset();
+        await backend.seedEvent(
           status: OutboxStatus.rejected,
           reason: RejectReason.planCancelled,
         );
       }),
-      DevScenario('Device wiped warning', () {
-        reset();
-        backend
-          ..deviceWiped = true
-          ..seedEvent(status: OutboxStatus.done);
+      DevScenario('Device wiped warning', () async {
+        await reset();
+        backend.deviceWiped = true;
+        await backend.seedEvent(status: OutboxStatus.done);
       }),
     ];
   }

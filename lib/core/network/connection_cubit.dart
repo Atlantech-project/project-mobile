@@ -45,6 +45,13 @@ class ConnectionCubit extends Cubit<bool> {
 
   bool get isOnline => state;
 
+  final _checks = StreamController<bool>.broadcast();
+
+  /// The result of every server check, the periodic one too (unlike
+  /// [stream], which fires only when the state changes). The sync engine
+  /// retries PENDING events on each `true` (MB-F4A).
+  Stream<bool> get checks => _checks.stream;
+
   /// Checks the server now. The sync engine calls it before sending.
   Future<bool> recheck() {
     if (!_hasNetwork) return Future.value(false);
@@ -53,7 +60,10 @@ class ConnectionCubit extends Cubit<bool> {
 
   Future<bool> _runCheck() async {
     final reachable = await _checkConnection();
-    if (!isClosed && _hasNetwork) emit(reachable);
+    if (!isClosed && _hasNetwork) {
+      emit(reachable);
+      _checks.add(reachable);
+    }
     return reachable;
   }
 
@@ -74,6 +84,7 @@ class ConnectionCubit extends Cubit<bool> {
   Future<void> close() async {
     _timer?.cancel();
     await _subscription.cancel();
+    await _checks.close();
     return super.close();
   }
 }

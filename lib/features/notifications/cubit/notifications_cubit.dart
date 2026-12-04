@@ -79,6 +79,9 @@ class NotificationsCubit extends Cubit<NotificationsState> {
   ) : super(NotificationsState(online: _connection.state)) {
     _subs = [
       _repository.changes.listen((_) => _quietRefresh()),
+      _outbox.changes.listen(
+        (_) => emit(state.copyWith(pendingAckTaskIds: _pendingAcks())),
+      ),
       _connection.stream.listen(
         (online) => emit(state.copyWith(online: online)),
       ),

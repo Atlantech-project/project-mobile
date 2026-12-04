@@ -219,13 +219,13 @@ class _NotificationsView extends StatelessWidget {
     final cubit = context.read<NotificationsCubit>();
     final backend = getIt<MockBackend>();
     final session = getIt<SessionState>();
-    void reset() {
+    Future<void> reset() async {
       backend
         ..notificationsFail = false
         ..tasksScenario = MockTasksScenario.normal
-        ..syncScenario = MockSyncScenario.accept
-        ..clearOutbox()
-        ..setOnline(true);
+        ..syncScenario = MockSyncScenario.accept;
+      await backend.clearOutbox();
+      backend.setOnline(true);
       final user = session.user;
       if (user != null) backend.prepareUser(user);
     }

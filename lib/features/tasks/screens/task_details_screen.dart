@@ -220,7 +220,7 @@ class _TaskDetailsView extends StatelessWidget {
       }),
       DevScenario('Sync works again', () {
         backend.syncScenario = MockSyncScenario.accept;
-        backend.syncNow();
+        getIt<OutboxRepository>().syncNow();
       }),
       if (taskId != null) ...[
         DevScenario(
