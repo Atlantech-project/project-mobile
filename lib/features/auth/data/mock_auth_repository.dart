@@ -29,5 +29,5 @@ class MockAuthRepository implements AuthRepository {
   }) => _backend.changePassword(currentPassword, newPassword);
 
   @override
-  Future<void> logout() => _backend.logout();
+  Future<void> logout({required bool online}) => _backend.logout();
 }

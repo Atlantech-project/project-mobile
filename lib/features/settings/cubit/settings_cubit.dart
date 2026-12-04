@@ -54,14 +54,19 @@ class SettingsCubit extends Cubit<SettingsState> {
   final ConnectionCubit _connection;
   late final List<StreamSubscription<void>> _subs;
 
-  /// Settings are local; the short wait only shows the Figma loading state.
-  // TODO(MB-P58): read the session and port from secure storage (MB-F3).
-  Future<void> load() async {
-    emit(state.copyWith(loading: true));
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (isClosed) return;
+  /// Everything shown is already on the device: the user and port were read
+  /// from storage at start (MB-P52, MB-P53), the device from `ClientInfo`.
+  void load() {
     emit(state.copyWith(loading: false));
     _read();
+  }
+
+  /// DEV-ONLY (Flutter Screens): shows the Figma "Loading" state for a
+  /// moment.
+  Future<void> previewLoading() async {
+    emit(state.copyWith(loading: true));
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (!isClosed) load();
   }
 
   void _read() {
@@ -81,15 +86,18 @@ class SettingsCubit extends Cubit<SettingsState> {
     );
   }
 
-  /// Ends the session on this device. Pending events stay, owned by the
-  /// same user (DEC-41). A failed server call still signs out locally.
+  /// Ends the session on this device (MB-P58): `POST /auth/logout` when
+  /// online, the local token only when offline. Pending events stay, owned
+  /// by the same user (DEC-41); the Outbox is never cleared here.
+  // TODO(MB-F4B): when another user signs in, drop the previous user's task
+  // and notification cache (their Outbox events stay).
   Future<void> logout() async {
     if (state.loggingOut) return;
     emit(state.copyWith(loggingOut: true));
     try {
-      await _auth.logout();
+      await _auth.logout(online: _connection.state);
     } on AppException {
-      // Offline or server error: the local token is deleted anyway.
+      // The repository signs out locally whatever the server says.
     }
     _session.signOut(byUser: true);
   }

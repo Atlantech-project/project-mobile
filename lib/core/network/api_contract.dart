@@ -87,6 +87,10 @@ abstract final class ApiExtras {
   /// `true`: send no token and skip the 401 sign-out (system info, login).
   static const String skipAuth = 'skipAuth';
 
+  /// `true`: send the token, but a 401 does not expire the session (logout:
+  /// the user is signing out anyway).
+  static const String keepSessionOn401 = 'keepSessionOn401';
+
   /// The idempotency key to send. A caller that retries the same write
   /// passes the key it stored so the retry keeps the same one.
   static const String idempotencyKey = 'idempotencyKey';
