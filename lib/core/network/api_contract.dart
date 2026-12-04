@@ -64,6 +64,10 @@ abstract final class ApiErrorCodes {
   /// 403: the account was deactivated.
   static const String accountDisabled = 'ACCOUNT_DISABLED';
 
+  /// 403: the admin revoked this device's token (CT-04 v1.2). The app shows
+  /// a locked message and holds the Outbox.
+  static const String deviceRevoked = 'DEVICE_REVOKED';
+
   /// 403: the user must change the password before anything else.
   static const String passwordChangeRequired = 'PASSWORD_CHANGE_REQUIRED';
 

@@ -43,6 +43,9 @@ final class ForbiddenException extends AppException {
 
   bool get isAccountDisabled => code == ApiErrorCodes.accountDisabled;
 
+  /// The admin locked this device (CT-04 v1.2).
+  bool get isDeviceRevoked => code == ApiErrorCodes.deviceRevoked;
+
   /// The user must change the password first. Can come back on any call.
   bool get isPasswordChangeRequired =>
       code == ApiErrorCodes.passwordChangeRequired;

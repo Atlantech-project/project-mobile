@@ -5,7 +5,8 @@ import '../api_contract.dart';
 import '../token_store.dart';
 
 /// Handles 403. `ACCOUNT_DISABLED` clears the token and signs the user out
-/// with the Outbox on hold, so the router returns to P-52.
+/// with the Outbox on hold, so the router returns to P-52. `DEVICE_REVOKED`
+/// does the same for a tablet the admin locked.
 /// `PASSWORD_CHANGE_REQUIRED` is not an access refusal, so it never opens
 /// P-20. Any other 403 on a signed-in request (role or terminal scope) makes
 /// the router show P-20. The Outbox is kept in every case.
@@ -33,6 +34,9 @@ class ForbiddenInterceptor extends Interceptor {
       if (code == ApiErrorCodes.accountDisabled) {
         await _tokens.clear();
         _session.disableAccount();
+      } else if (code == ApiErrorCodes.deviceRevoked) {
+        await _tokens.clear();
+        _session.revokeDevice();
       } else if (code == ApiErrorCodes.passwordChangeRequired) {
         // Left to MB-P52; the caller gets ForbiddenException with this code.
       } else if (_session.isAuthenticated && !skipAuth) {

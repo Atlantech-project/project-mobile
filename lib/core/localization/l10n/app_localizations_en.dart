@@ -241,6 +241,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This account is disabled. Contact your system administrator.';
 
   @override
+  String get errorDeviceRevoked =>
+      'This device is locked. Contact your port administrator.';
+
+  @override
   String get errorPasswordChangeRequired => 'Change your password to continue.';
 
   @override
@@ -331,6 +335,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server connection is online, but a valid port identity was not available. Retry verification; do not continue with an unverified port.';
 
   @override
+  String get portCachedTitle => 'Showing the last known port';
+
+  @override
+  String get portCachedMessage =>
+      'The port server cannot be reached, so this is the port this tablet last connected to. You can continue; sign-in needs the server connection.';
+
+  @override
+  String get portNotReadyTitle => 'The port server is not ready yet';
+
+  @override
+  String get portNotReadyMessage =>
+      'The server answered, but this port is still being set up. Try again later or contact your port administrator. Continue is unavailable.';
+
+  @override
   String get portIncorrectTitle => 'This connected port appears incorrect';
 
   @override
@@ -345,6 +363,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get portSourceNotVerified => 'Not verified';
+
+  @override
+  String get portSourceLastKnown => 'Last known · Offline';
 
   @override
   String get portSourceBlocked => 'Server response · Review blocked';
@@ -363,6 +384,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get portLicenseActive => 'Active';
+
+  @override
+  String get portLicenseSetup => 'Setup · Not ready';
+
+  @override
+  String get portCodeMissing => '—';
 
   @override
   String get portLicenseUnknown => 'Unknown · Not retrieved';

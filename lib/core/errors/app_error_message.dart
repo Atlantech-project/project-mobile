@@ -30,6 +30,7 @@ abstract final class AppErrorMessage {
     'errors.auth.invalid_credentials' => l10n.errorInvalidCredentials,
     'errors.forbidden' => l10n.errorForbidden,
     'errors.account_disabled' => l10n.errorAccountDisabled,
+    'errors.device_revoked' => l10n.errorDeviceRevoked,
     'errors.password_change_required' => l10n.errorPasswordChangeRequired,
     'errors.not_found' => l10n.errorNotFound,
     'errors.version_conflict' => l10n.errorVersionConflict,

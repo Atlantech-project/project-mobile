@@ -4,8 +4,9 @@ import '../../router/session_state.dart';
 import '../api_contract.dart';
 import '../token_store.dart';
 
-/// Adds the device token as a Bearer token. On 401 clears it and signs the
-/// user out, so the router returns to P-52. The Outbox is not touched.
+/// Adds the device token as a Bearer token. On 401 (expired, revoked, or
+/// signed in on another device) clears it and expires the session, so P-52
+/// asks the same user to sign in again. The Outbox is not touched.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor(this._tokens, this._session);
 
@@ -34,7 +35,7 @@ class AuthInterceptor extends Interceptor {
     final skipAuth = err.requestOptions.extra[ApiExtras.skipAuth] == true;
     if (err.response?.statusCode == 401 && !skipAuth) {
       await _tokens.clear();
-      if (_session.isAuthenticated) _session.signOut();
+      if (_session.isAuthenticated) _session.expireSession();
     }
     handler.next(err);
   }

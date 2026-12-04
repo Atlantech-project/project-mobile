@@ -526,6 +526,12 @@ abstract class AppLocalizations {
   /// **'This account is disabled. Contact your system administrator.'**
   String get errorAccountDisabled;
 
+  /// No description provided for @errorDeviceRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is locked. Contact your port administrator.'**
+  String get errorDeviceRevoked;
+
   /// No description provided for @errorPasswordChangeRequired.
   ///
   /// In en, this message translates to:
@@ -676,6 +682,30 @@ abstract class AppLocalizations {
   /// **'The server connection is online, but a valid port identity was not available. Retry verification; do not continue with an unverified port.'**
   String get portFailedMessage;
 
+  /// No description provided for @portCachedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the last known port'**
+  String get portCachedTitle;
+
+  /// No description provided for @portCachedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The port server cannot be reached, so this is the port this tablet last connected to. You can continue; sign-in needs the server connection.'**
+  String get portCachedMessage;
+
+  /// No description provided for @portNotReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The port server is not ready yet'**
+  String get portNotReadyTitle;
+
+  /// No description provided for @portNotReadyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answered, but this port is still being set up. Try again later or contact your port administrator. Continue is unavailable.'**
+  String get portNotReadyMessage;
+
   /// No description provided for @portIncorrectTitle.
   ///
   /// In en, this message translates to:
@@ -705,6 +735,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not verified'**
   String get portSourceNotVerified;
+
+  /// No description provided for @portSourceLastKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Last known · Offline'**
+  String get portSourceLastKnown;
 
   /// No description provided for @portSourceBlocked.
   ///
@@ -741,6 +777,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Active'**
   String get portLicenseActive;
+
+  /// No description provided for @portLicenseSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup · Not ready'**
+  String get portLicenseSetup;
+
+  /// No description provided for @portCodeMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get portCodeMissing;
 
   /// No description provided for @portLicenseUnknown.
   ///

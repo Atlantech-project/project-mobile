@@ -35,6 +35,7 @@ class SessionState extends ChangeNotifier {
   String? _minAppVersion;
   bool _permissionDenied = false;
   bool _accountDisabled = false;
+  bool _deviceRevoked = false;
   FieldUser? _user;
   FieldUser? _lastUser;
   PortInfo? _port;
@@ -76,7 +77,14 @@ class SessionState extends ChangeNotifier {
   // TODO(MB-P52): P-52 shows the "account disabled" message.
   bool get accountDisabled => _accountDisabled;
 
-  /// Set by the HTTP 426 handler (MB-F2).
+  /// Set by a 403 `DEVICE_REVOKED` answer: the admin locked this tablet.
+  /// The token is gone and the Outbox is held (never deleted) until the same
+  /// user signs in successfully.
+  // TODO(MB-P52): P-52 shows the locked message with "Try again".
+  bool get deviceRevoked => _deviceRevoked;
+
+  /// Set by the HTTP 426 handler (MB-F2) or by the `min_app_version` check
+  /// of P-53.
   bool get updateRequired => _updateRequired;
 
   /// The lowest app version the server accepts, from the 426 body
@@ -89,6 +97,14 @@ class SessionState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The server names another port than the saved one: P-53 shows again.
+  void forgetPort() {
+    if (!_portIdentified && _port == null) return;
+    _portIdentified = false;
+    _port = null;
+    notifyListeners();
+  }
+
   void signIn(FieldRole role, {FieldUser? user}) {
     _isAuthenticated = true;
     _role = role;
@@ -98,6 +114,7 @@ class SessionState extends ChangeNotifier {
     _signedOutByUser = false;
     _permissionDenied = false;
     _accountDisabled = false;
+    _deviceRevoked = false;
     notifyListeners();
   }
 
@@ -141,6 +158,16 @@ class SessionState extends ChangeNotifier {
   /// 403 `ACCOUNT_DISABLED`: signs out and holds the Outbox.
   void disableAccount() {
     _accountDisabled = true;
+    _isAuthenticated = false;
+    _role = null;
+    _user = null;
+    _permissionDenied = false;
+    notifyListeners();
+  }
+
+  /// 403 `DEVICE_REVOKED`: signs out and holds the Outbox.
+  void revokeDevice() {
+    _deviceRevoked = true;
     _isAuthenticated = false;
     _role = null;
     _user = null;
