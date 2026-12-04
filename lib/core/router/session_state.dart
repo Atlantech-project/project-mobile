@@ -73,7 +73,7 @@ class SessionState extends ChangeNotifier {
 
   /// Set by a 403 `ACCOUNT_DISABLED` answer. The user is signed out and the
   /// Outbox must not send until a successful sign-in clears it.
-  // TODO(MB-F4): the Outbox checks this before sending.
+  /// `SyncEngine.canSend` checks it before every send (MB-F4A).
   bool get accountDisabled => _accountDisabled;
 
   /// Set by a 403 `DEVICE_REVOKED` answer: the admin locked this tablet.

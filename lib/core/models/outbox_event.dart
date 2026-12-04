@@ -90,6 +90,7 @@ class OutboxEvent {
     this.clientSentAt,
     this.dispatchedAt,
     this.acceptedAt,
+    this.rejectedAt,
   });
 
   final String clientEventId;
@@ -125,6 +126,10 @@ class OutboxEvent {
   final DateTime? dispatchedAt;
   final DateTime? acceptedAt;
 
+  /// When the server answered `REJECTED` (MB-F4A). Used by the 30-day purge.
+  /// Records saved before MB-F4A have none.
+  final DateTime? rejectedAt;
+
   RejectReason? get reason => RejectReason.fromCode(reasonCode);
 
   OutboxEvent copyWith({
@@ -135,6 +140,7 @@ class OutboxEvent {
     DateTime? clientSentAt,
     DateTime? dispatchedAt,
     DateTime? acceptedAt,
+    DateTime? rejectedAt,
   }) => OutboxEvent(
     clientEventId: clientEventId,
     type: type,
@@ -157,6 +163,7 @@ class OutboxEvent {
     clientSentAt: clientSentAt ?? this.clientSentAt,
     dispatchedAt: dispatchedAt ?? this.dispatchedAt,
     acceptedAt: acceptedAt ?? this.acceptedAt,
+    rejectedAt: rejectedAt ?? this.rejectedAt,
   );
 
   /// The Outbox box record (MB-F3).
@@ -182,6 +189,7 @@ class OutboxEvent {
     'client_sent_at': ApiDateTime.formatOrNull(clientSentAt),
     'dispatched_at': ApiDateTime.formatOrNull(dispatchedAt),
     'accepted_at': ApiDateTime.formatOrNull(acceptedAt),
+    'rejected_at': ApiDateTime.formatOrNull(rejectedAt),
   };
 
   factory OutboxEvent.fromJson(Map<String, Object?> json) => OutboxEvent(
@@ -208,5 +216,6 @@ class OutboxEvent {
     clientSentAt: ApiDateTime.parseOrNull(json['client_sent_at']),
     dispatchedAt: ApiDateTime.parseOrNull(json['dispatched_at']),
     acceptedAt: ApiDateTime.parseOrNull(json['accepted_at']),
+    rejectedAt: ApiDateTime.parseOrNull(json['rejected_at']),
   );
 }

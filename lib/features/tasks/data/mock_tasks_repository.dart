@@ -2,14 +2,14 @@
 import '../../../core/mock/mock_backend.dart';
 import '../../../core/models/field_task.dart';
 import '../../../core/models/outbox_event.dart';
-import '../../../core/router/session_state.dart';
+import '../../sync/data/outbox_repository.dart';
 import 'tasks_repository.dart';
 
 class MockTasksRepository implements TasksRepository {
-  MockTasksRepository(this._backend, this._session);
+  MockTasksRepository(this._backend, this._outbox);
 
   final MockBackend _backend;
-  final SessionState _session;
+  final OutboxRepository _outbox;
 
   @override
   Stream<void> get changes => _backend.changes;
@@ -28,16 +28,23 @@ class MockTasksRepository implements TasksRepository {
       _backend.tasks.where((t) => t.id == id).firstOrNull;
 
   @override
-  Future<void> acknowledge(FieldTask task) async =>
+  Future<void> acknowledge(FieldTask task) =>
       _save(task, OutboxEventType.acknowledge);
 
   @override
-  Future<void> updateStatus(FieldTask task, TaskStatus status) async =>
+  Future<void> updateStatus(FieldTask task, TaskStatus status) =>
       _save(task, OutboxEventType.statusUpdate, status);
 
-  void _save(FieldTask task, OutboxEventType type, [TaskStatus? status]) {
-    final user = _session.user;
-    if (user == null) return;
-    _backend.enqueue(user: user, task: task, type: type, newStatus: status);
+  Future<void> _save(
+    FieldTask task,
+    OutboxEventType type, [
+    TaskStatus? status,
+  ]) async {
+    final event = await _outbox.enqueue(
+      task: task,
+      type: type,
+      newStatus: status,
+    );
+    if (event != null) _backend.clearUpdatedLabel(task.id);
   }
 }

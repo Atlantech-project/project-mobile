@@ -71,6 +71,7 @@ class TasksCubit extends Cubit<TasksState> {
     : super(TasksState(online: _connection.state)) {
     _subs = [
       _tasks.changes.listen((_) => _readCache()),
+      _outbox.changes.listen((_) => _readCache()),
       _connection.stream.listen((online) {
         emit(state.copyWith(online: online));
         if (online) unawaited(refresh());

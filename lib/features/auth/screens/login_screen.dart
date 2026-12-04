@@ -387,13 +387,14 @@ class _LoginViewState extends State<_LoginView> {
     final backend = getIt<MockBackend>();
     final session = getIt<SessionState>();
 
-    void expire({required bool online}) {
+    Future<void> expire({required bool online}) async {
       backend
         ..prepareUser(MockData.pilot)
         ..setOnline(online);
       session.signIn(MockData.pilot.role, user: MockData.pilot);
-      if (!backend.outbox.any((e) => e.status == OutboxStatus.pending)) {
-        backend.seedEvent(status: OutboxStatus.pending);
+      final outbox = getIt<OutboxRepository>().events;
+      if (!outbox.any((e) => e.status == OutboxStatus.pending)) {
+        await backend.seedEvent(status: OutboxStatus.pending);
       }
       session.expireSession();
       cubit.reset();
